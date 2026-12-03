@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="uk">
+  <head>
+    <link
+      rel="shortcut icon"
+      href="https://behealth.com.ua/assets/img/favicon.ico"
+      type="img/png"
+    />
+    <meta charset="UTF-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Вхід — Продукти</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Raleway:wght@700&family=Roboto:wght@400;500;700;900&display=swap"
+      rel="stylesheet"
+    />
+    <link
+      rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/modern-normalize/1.1.0/modern-normalize.css"
+      integrity="sha512-Y0MM+V6ymRKN2zStTqzQ227DWhhp4Mzdo6gnlRnuaNCbc+YN/ZH0sBCLTM4M0oSy9c9VKiCvd4Jk44aCLrNS5Q=="
+      crossorigin="anonymous"
+      referrerpolicy="no-referrer"
+    />
+    <link rel="stylesheet" href="./css/main.css" />
+
+    <!-- Google tag (gtag.js) -->
+    <script
+      async
+      src="https://www.googletagmanager.com/gtag/js?id=G-5BZZCV5DRK"
+    ></script>
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag() {
+        dataLayer.push(arguments);
+      }
+      gtag("js", new Date());
+      gtag("config", "G-5BZZCV5DRK");
+    </script>
+
+    <style>
+      .login-wrapper {
+        min-height: 75vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 32px 16px;
+      }
+      .login-card {
+        width: 100%;
+        max-width: 400px;
+        background: var(--card-bg, #ffffff);
+        color: var(--text-color, #212121);
+        border: 1px solid rgba(0, 0, 0, 0.12);
+        border-radius: 8px;
+        padding: 28px 24px;
+        box-shadow: 0 6px 24px rgba(0, 0, 0, 0.08);
+      }
+      .login-title {
+        margin: 0 0 8px;
+        font-family: "Raleway", sans-serif;
+        font-size: 22px;
+      }
+      .login-subtitle {
+        margin: 0 0 20px;
+        font-size: 14px;
+        opacity: 0.75;
+      }
+      .login-field {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        margin-bottom: 16px;
+      }
+      .login-field label {
+        font-size: 13px;
+        font-weight: 500;
+      }
+      .login-field input {
+        height: 42px;
+        padding: 0 12px;
+        border: 1px solid rgba(0, 0, 0, 0.22);
+        border-radius: 6px;
+        font-size: 15px;
+        background: transparent;
+        color: inherit;
+      }
+      .login-btn {
+        width: 100%;
+        height: 44px;
+        border: none;
+        border-radius: 6px;
+        font-size: 15px;
+        font-weight: 700;
+        cursor: pointer;
+        background: var(--accent-color, #2196f3);
+        color: #fff;
+      }
+      .login-btn:hover {
+        opacity: 0.92;
+      }
+      .login-error {
+        margin-top: 12px;
+        min-height: 20px;
+        font-size: 13px;
+        color: #d32f2f;
+      }
+    </style>
+  </head>
+
+  <body>
+    <div id="header-container"></div>
+
+    <main>
+      <section class="login-wrapper">
+        <div class="login-card">
+          <h1 class="login-title">Вхід до каталогу</h1>
+          <p class="login-subtitle">Введіть логін та пароль для доступу до portfolio.html</p>
+
+          <form id="login-form" autocomplete="on">
+            <div class="login-field">
+              <label for="login-email">Логін (Email)</label>
+              <input
+                id="login-email"
+                name="email"
+                type="text"
+                required
+                placeholder="user1@behealth.com.ua"
+              />
+            </div>
+
+            <div class="login-field">
+              <label for="login-password">Пароль</label>
+              <input
+                id="login-password"
+                name="password"
+                type="password"
+                required
+                placeholder="••••••••"
+              />
+            </div>
+
+            <button type="submit" class="login-btn">Увійти</button>
+            <div id="login-error" class="login-error" role="alert"></div>
+          </form>
+        </div>
+      </section>
+    </main>
+
+    <div id="footer-container"></div>
+
+    <script>
+      async function sha256Hex(value) {
+        const enc = new TextEncoder().encode(value);
+        const buf = await crypto.subtle.digest("SHA-256", enc);
+        return Array.from(new Uint8Array(buf))
+          .map((b) => b.toString(16).padStart(2, "0"))
+          .join("");
+      }
+
+      // Згенеруйте свої SHA-256 хеші паролів (наприклад, через консоль браузера: sha256Hex("ваш_пароль"))
+      // Нижче наведено приклад для паролів: pass1, pass2, pass3
+      const USERS = {
+        "user1@example.com": {
+          role: "top3",
+          passwordHash:
+            "0b14d501a594442a01c6859541bcb3e8164d183d32937b851363549dc3907fe1",
+          spoilers: ["female", "male", "kidneys"],
+          showKeyButton: false,
+        },
+        "user2@example.com": {
+          role: "bottom3",
+          passwordHash:
+            "6cf615d5bcaac778352a8f1e338a7e065563e73ab78666801b38a65fb2f7ec73",
+          spoilers: ["gastro", "endo", "neuro"],
+          showKeyButton: false,
+        },
+        "user3@example.com": {
+          role: "all_admin",
+          passwordHash:
+            "5906ac361a137e2d286465cd6588ebb5ac3f5ae955001100bc41577c3d751764",
+          spoilers: ["female", "male", "kidneys", "gastro", "endo", "neuro"],
+          showKeyButton: true,
+        },
+      };
+
+      // Якщо вже залогінений — одразу переводимо на portfolio.html
+      const savedSession = localStorage.getItem("portfolioSession");
+      if (savedSession) {
+        window.location.replace("./portfolio.html");
+      }
+
+      document
+        .getElementById("login-form")
+        .addEventListener("submit", async (e) => {
+          e.preventDefault();
+          const errorEl = document.getElementById("login-error");
+          errorEl.textContent = "";
+
+          const email = document
+            .getElementById("login-email")
+            .value.trim()
+            .toLowerCase();
+          const password = document.getElementById("login-password").value;
+
+          const user = USERS[email];
+          if (!user) {
+            errorEl.textContent = "Невірний логін або пароль.";
+            return;
+          }
+
+          const inputHash = await sha256Hex(password);
+          if (inputHash !== user.passwordHash) {
+            errorEl.textContent = "Невірний логін або пароль.";
+            return;
+          }
+
+          const sessionData = {
+            email,
+            role: user.role,
+            spoilers: user.spoilers,
+            showKeyButton: user.showKeyButton,
+            loginAt: Date.now(),
+          };
+
+          localStorage.setItem("allowedEmail", email);
+          localStorage.setItem("portfolioSession", JSON.stringify(sessionData));
+
+          if (typeof gtag === "function") {
+            gtag("set", "user_properties", {
+              user_id: email,
+              user_role: user.role,
+            });
+          }
+
+          window.location.href = "./portfolio.html";
+        });
+    </script>
+
+    <script src="./js/menu.js"></script>
+    <script src="theme-toggle.js"></script>
+    <script src="headfoot.js"></script>
+  </body>
+</html>
