@@ -161,29 +161,29 @@
 
       // Згенеруйте свої SHA-256 хеші паролів (наприклад, через консоль браузера: sha256Hex("ваш_пароль"))
       // Нижче наведено приклад для паролів: pass1, pass2, pass3
-      const USERS = {
-        "user1@example.com": {
-          role: "top3",
-          passwordHash:
-            "0b14d501a594442a01c6859541bcb3e8164d183d32937b851363549dc3907fe1",
-          spoilers: ["female", "male", "kidneys"],
-          showKeyButton: false,
-        },
-        "user2@example.com": {
-          role: "bottom3",
-          passwordHash:
-            "6cf615d5bcaac778352a8f1e338a7e065563e73ab78666801b38a65fb2f7ec73",
-          spoilers: ["gastro", "endo", "neuro"],
-          showKeyButton: false,
-        },
-        "user3@example.com": {
-          role: "all_admin",
-          passwordHash:
-            "5906ac361a137e2d286465cd6588ebb5ac3f5ae955001100bc41577c3d751764",
-          spoilers: ["female", "male", "kidneys", "gastro", "endo", "neuro"],
-          showKeyButton: true,
-        },
-      };
+     const USERS = {
+  "user1@example.com": {
+    role: "top3",
+    passwordHash:
+      "e6c3da5b206634d7f3f3586d747ffdb36b5c675757b380c6a5fe5c570c714349",
+    spoilers: ["female", "male", "kidneys"],
+    showKeyButton: false,
+  },
+  "user2@example.com": {
+    role: "bottom3",
+    passwordHash:
+      "1ba3d16e9881959f8c9a9762854f72c6e6321cdd44358a10a4e939033117eab9",
+    spoilers: ["gastro", "endo", "neuro"],
+    showKeyButton: false,
+  },
+  "user3@example.com": {
+    role: "all_admin",
+    passwordHash:
+      "3acb59306ef6e660cf832d1d34c4fba3d88d616f0bb5c2a9e0f82d18ef6fc167",
+    spoilers: ["female", "male", "kidneys", "gastro", "endo", "neuro"],
+    showKeyButton: true,
+  },
+};
 
       // Якщо вже залогінений — одразу переводимо на portfolio.html
       const savedSession = localStorage.getItem("portfolioSession");
