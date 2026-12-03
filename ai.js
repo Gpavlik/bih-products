@@ -64,7 +64,7 @@ function mascotAction(action) {
       if (testBtn) testBtn.click();
       break;
     case 'portfolio':
-      window.location.href = "./index.html";
+      window.location.href = "./portfolio.html";
       break;
     default:
       console.warn("Невідома дія маскота:", action);
