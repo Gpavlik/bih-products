@@ -2380,3 +2380,33 @@ a.btn {
 @keyframes spin {
   to { transform: rotate(360deg); }
 }
+.theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px;
+  cursor: pointer;
+}
+
+/* За замовчуванням (світла тема): показуємо місяць, ховаємо сонце */
+.theme-icon--sun {
+  display: none;
+  color: #fbbf24; /* теплий жовтий для сонця */
+}
+
+.theme-icon--moon {
+  display: block;
+}
+
+/* Коли активована темна тема (заміни .dark-mode на свій клас, якщо він інший, наприклад [data-theme="dark"]) */
+body.dark-mode .theme-icon--sun,
+html.dark-mode .theme-icon--sun,
+[data-theme="dark"] .theme-icon--sun {
+  display: block;
+}
+
+body.dark-mode .theme-icon--moon,
+html.dark-mode .theme-icon--moon,
+[data-theme="dark"] .theme-icon--moon {
+  display: none;
+}
