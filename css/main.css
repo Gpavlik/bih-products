@@ -2410,3 +2410,25 @@ html.dark-mode .theme-icon--moon,
 [data-theme="dark"] .theme-icon--moon {
   display: none;
 }
+.header__actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px; /* або твій відступ */
+}
+
+.header__actions .btn {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;   /* піджени під свій розмір */
+  height: 38px;  /* однакова висота для обох кнопок */
+  padding: 0;
+  line-height: 1;
+  vertical-align: middle;
+  margin: 0;
+}
+
+.theme-icon {
+  flex-shrink: 0;
+}
