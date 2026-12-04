@@ -87,15 +87,15 @@
         color: inherit;
       }
       .login-btn {
-        width: 100%;
-        height: 44px;
-        border: solid; 2px; color: green;
-        font-size: 15px;
-        font-weight: 700;
-        cursor: pointer;
-        background: transparent;
-        color: black;
-      }
+  width: 100%;
+  height: 44px;
+  border: 2px solid green;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  background: transparent;
+  color: black;
+}
       .login-btn:hover {
         opacity: 0.92;
       }
@@ -158,28 +158,40 @@
 
       // Згенеруйте свої SHA-256 хеші паролів (наприклад, через консоль браузера: sha256Hex("ваш_пароль"))
       // Нижче наведено приклад для паролів: pass1, pass2, pass3
-     const USERS = {
-  "Unit-uro-gyn": {
-    role: "top3",
-    passwordHash:
-      "d285423daf8b724a02e1d9ade37d6a4cd86dbe89c83bffa8ba5053c828c05992",
-    spoilers: ["female", "male", "kidneys"],
-    showKeyButton: false,
+const USERS = {
+  "unit-uro-gyn": {
+    "role": "top3",
+    "passwordHash": "d285423daf8b724a02e1d9ade37d6a4cd86dbe89c83bffa8ba5053c828c05992",
+    "spoilers": [
+      "female",
+      "male",
+      "kidneys"
+    ],
+    "showKeyButton": false
   },
-  "Unit-gastro": {
-    role: "bottom3",
-    passwordHash:
-      "21a493916d6c6788544e50ed411084e9b09c297bebcc7d100298b1284c12fb1c",
-    spoilers: ["gastro", "endo", "neuro"],
-    showKeyButton: false,
+  "unit-gastro": {
+    "role": "bottom3",
+    "passwordHash": "21a493916d6c6788544e50ed411084e9b09c297bebcc7d100298b1284c12fb1c",
+    "spoilers": [
+      "gastro",
+      "endo",
+      "neuro"
+    ],
+    "showKeyButton": false
   },
-  "productM": {
-    role: "all_admin",
-    passwordHash:
-      "f5904cf7a1231a7a13a8cffbd2f0482984a1c69e96fc48dd96be8858a1707e60",
-    spoilers: ["female", "male", "kidneys", "gastro", "endo", "neuro"],
-    showKeyButton: true,
-  },
+  "productm": {
+    "role": "all_admin",
+    "passwordHash": "f5904cf7a1231a7a13a8cffbd2f0482984a1c69e96fc48dd96be8858a1707e60",
+    "spoilers": [
+      "female",
+      "male",
+      "kidneys",
+      "gastro",
+      "endo",
+      "neuro"
+    ],
+    "showKeyButton": true
+  }
 };
 
       // Якщо вже залогінений — одразу переводимо на portfolio.html
