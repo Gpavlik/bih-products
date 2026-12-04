@@ -3,7 +3,7 @@
     <h2 id="greetingMessage"></h2>
     
     <!-- Логотип -->
-    <a class="logo" href="./index.html">
+    <a class="logo" href="./index.html" id="logout-btn">
       <img src="./images/logo.png" alt="BeHealth logo" width="160">
     </a>
 
