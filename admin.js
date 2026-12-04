@@ -41,9 +41,7 @@
 
   // Кнопка з ключем: підстав свій селектор кнопки, якщо вона вже є в DOM
   const keyBtn =
-    document.querySelector("#key-btn") ||
-    document.querySelector('[data-action="key"]') ||
-    document.querySelector(".key-btn");
+    document.querySelector("#adminBtn");
 
   if (keyBtn) {
     keyBtn.style.display = session.showKeyButton ? "" : "none";
