@@ -79,3 +79,8 @@ window.addEventListener('scroll', () => {
       }
     });
   });
+document.getElementById("logout-btn")?.addEventListener("click", () => {
+  localStorage.removeItem("portfolioSession");
+  localStorage.removeItem("allowedEmail");
+  window.location.replace("./index.html");
+});
