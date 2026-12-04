@@ -1,49 +1,68 @@
-
-    function checkAdminPassword() {
-        // Встановіть бажаний пароль нижче
-        const correctPassword = "admin123"; 
-        
-        const enteredPassword = prompt("Будь ласка, введіть пароль адміністратора:");
-        
-        // Якщо користувач натиснув "Скасувати", prompt повертає null
-        if (enteredPassword === null) {
-            return; 
-        }
-        
-        if (enteredPassword === correctPassword) {
-            // Перенаправлення на сторінку
-            window.location.href = "admin_products.html";
-        } else {
-            alert("Неправильний пароль!");
-        }
-    }
-(function applyPortfolioAccess() {
+function getActivePortfolioSession() {
   const raw = localStorage.getItem("portfolioSession");
-  if (!raw) {
-    window.location.replace("./index.html");
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
+}
+
+function hasAdminKeyAccess(session) {
+  return Boolean(
+    session &&
+      (session.role === "all_admin" ||
+        session.showKeyButton === true ||
+        session.showKeyBtn === true)
+  );
+}
+
+function checkAdminPassword() {
+  const session = getActivePortfolioSession();
+  if (!hasAdminKeyAccess(session)) {
+    alert("Недостатньо прав для доступу.");
     return;
   }
 
-  let session;
-  try {
-    session = JSON.parse(raw);
-  } catch {
+  window.location.href = "admin_products.html";
+}
+
+(function applyPortfolioAccess() {
+  const session = getActivePortfolioSession();
+  if (!session) {
     window.location.replace("./index.html");
     return;
   }
 
   const allowedSpoilers = new Set(session.spoilers || []);
-  document.querySelectorAll(".spoiler-group[id]").forEach((detailsEl) => {
-    if (!allowedSpoilers.has(detailsEl.id)) {
-      detailsEl.remove(); // або detailsEl.style.display = "none"
+  const allowAdminBtn = hasAdminKeyAccess(session);
+
+  function syncDomAccess() {
+    document.querySelectorAll(".spoiler-group[id]").forEach((detailsEl) => {
+      if (!allowedSpoilers.has(detailsEl.id)) {
+        detailsEl.remove();
+      }
+    });
+
+    const keyBtn = document.querySelector("#adminBtn");
+    if (keyBtn) {
+      if (!allowAdminBtn) {
+        keyBtn.remove();
+      } else {
+        keyBtn.style.removeProperty("display");
+      }
     }
-  });
+  }
 
-  // Кнопка з ключем: підстав свій селектор кнопки, якщо вона вже є в DOM
-  const keyBtn =
-    document.querySelector("#adminBtn");
+  syncDomAccess();
+  window.addEventListener("DOMContentLoaded", syncDomAccess);
+  window.addEventListener("load", syncDomAccess);
 
-  if (keyBtn) {
-    keyBtn.style.display = session.showKeyBtn ? "" : "none";
+  if (!allowAdminBtn) {
+    const observer = new MutationObserver(syncDomAccess);
+    observer.observe(document.documentElement, {
+      childList: true,
+      subtree: true,
+    });
   }
 })();
