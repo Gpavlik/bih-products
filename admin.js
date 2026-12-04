@@ -44,6 +44,6 @@
     document.querySelector("#adminBtn");
 
   if (keyBtn) {
-    keyBtn.style.display = session.showKeyButton ? "" : "none";
+    keyBtn.style.display = session.showKeyBtn ? "" : "none";
   }
 })();
