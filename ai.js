@@ -6,6 +6,98 @@ let isRoleplayRecording = false;
 let isBotSpeaking = false;          // Прапорець: чи говорить зараз лікар (захист від еха)
 let shouldAutoRestartMic = false;   // Прапорець для автоперезапуску після відповіді
 
+// Прапорці блокування повторних запитів (анти-даблклік)
+let isMentorSending = false;
+let isRoleplaySending = false;
+let isAuditSending = false;
+let isClosingRoleplay = false;
+let isRoleplayEnded = false;
+
+// --- ДОПОМІЖНІ ФУНКЦІЇ БЕЗПЕКИ ТА БЛОКУВАННЯ КНОПОК ---
+async function fetchWithTimeout(url, options, timeoutMs = 45000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...options, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function escapeHtml(str) {
+  return String(str)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function setButtonLocked(btn, locked, loadingText) {
+  if (!btn) return;
+  if (locked) {
+    if (!btn.dataset.origHtml) {
+      btn.dataset.origHtml = btn.innerHTML;
+      btn.dataset.origOpacity = btn.style.opacity || "";
+      btn.dataset.origCursor = btn.style.cursor || "";
+    }
+    btn.disabled = true;
+    btn.style.opacity = "0.6";
+    btn.style.cursor = "not-allowed";
+    if (loadingText) btn.textContent = loadingText;
+  } else {
+    btn.disabled = false;
+    btn.style.opacity = btn.dataset.origOpacity || "";
+    btn.style.cursor = btn.dataset.origCursor || "";
+    if (btn.dataset.origHtml) {
+      btn.innerHTML = btn.dataset.origHtml;
+      delete btn.dataset.origHtml;
+      delete btn.dataset.origOpacity;
+      delete btn.dataset.origCursor;
+    }
+  }
+}
+
+function setBihelsiBusy(busy) {
+  const sendBtns = document.querySelectorAll(
+    '#bihelsiModal button[onclick*="sendToBihelsiModal"], #bihelsiModal .b-ctrl-btn.send'
+  );
+  sendBtns.forEach(btn => setButtonLocked(btn, busy, "⏳..."));
+
+  const micBtn = document.getElementById("bihelsiMicBtn");
+  setButtonLocked(micBtn, busy);
+
+  setBihelsiThinking(busy);
+}
+
+function setRoleplayBusy(busy) {
+  const sendBtns = document.querySelectorAll(
+    '#roleplayChatView button[onclick*="sendRoleplayMessage"], #roleplayChatView .b-ctrl-btn.send'
+  );
+  sendBtns.forEach(btn => setButtonLocked(btn, busy, "⏳..."));
+
+  const micBtn = document.getElementById("roleplayMicBtn");
+  setButtonLocked(micBtn, busy);
+
+  if (busy || !isAuditSending) {
+    const endBtns = document.querySelectorAll('#roleplayModal button[onclick*="endRoleplaySession"]');
+    endBtns.forEach(btn => setButtonLocked(btn, busy));
+  }
+}
+
+function setAuditBusy(busy) {
+  const endBtns = document.querySelectorAll('#roleplayModal button[onclick*="endRoleplaySession"]');
+  endBtns.forEach(btn => setButtonLocked(btn, busy, "⏳ Аналізую..."));
+
+  const sendBtns = document.querySelectorAll(
+    '#roleplayChatView button[onclick*="sendRoleplayMessage"], #roleplayChatView .b-ctrl-btn.send'
+  );
+  sendBtns.forEach(btn => setButtonLocked(btn, busy));
+
+  const micBtn = document.getElementById("roleplayMicBtn");
+  setButtonLocked(micBtn, busy);
+}
+
 // --- КЕРУВАННЯ МАСКОТОМ ТА ЙОГО МЕНЮ ---
 function toggleMascotMenu(e) {
   if (e) e.stopPropagation();
@@ -83,7 +175,8 @@ document.addEventListener("click", (e) => {
 function setBihelsiThinking(isThinking) {
   const mascot = document.getElementById("pharmaMascot");
   const mascotStatus = document.querySelector(".mascot-status");
-  
+  if (!mascot) return;
+
   if (isThinking) {
     mascot.classList.add("speaking");
     if (mascotStatus) mascotStatus.textContent = "Біхелсі думає над порадою...";
@@ -101,13 +194,13 @@ function toggleBihelsiModal() {
 function toggleBihelsiAudio() {
   isAudioEnabled = !isAudioEnabled;
   const audioBtn = document.getElementById("bihelsiAudioBtn");
-  
+
   if (audioBtn) {
     audioBtn.textContent = isAudioEnabled ? "🔊 Увімкнено" : "🔇 Вимкнено";
     audioBtn.style.backgroundColor = isAudioEnabled ? "#dcfce7" : "#f1f5f9";
     audioBtn.style.color = isAudioEnabled ? "#166534" : "#475569";
   }
-  
+
   if (!isAudioEnabled && window.speechSynthesis) {
     window.speechSynthesis.cancel();
   }
@@ -115,13 +208,18 @@ function toggleBihelsiAudio() {
 
 // Менторський чат
 async function sendToBihelsiModal() {
+  if (isMentorSending) return;
+
   const textarea = document.getElementById("bihelsiUserInput");
   const historyEl = document.getElementById("bihelsiChatHistory");
   const text = textarea.value.trim();
-  
+
   if (!text) return;
 
-  historyEl.innerHTML += `<div class="b-msg user">${text}</div>`;
+  isMentorSending = true;
+  setBihelsiBusy(true);
+
+  historyEl.innerHTML += `<div class="b-msg user">${escapeHtml(text)}</div>`;
   textarea.value = "";
   historyEl.scrollTop = historyEl.scrollHeight;
 
@@ -133,17 +231,17 @@ async function sendToBihelsiModal() {
   const currentFilename = urlParams.get('id') || "argisDuo.html";
 
   try {
-    const response = await fetch(GAS_BACKEND_URL, {
+    const response = await fetchWithTimeout(GAS_BACKEND_URL, {
       method: "POST",
       headers: { "Content-Type": "text/plain;charset=utf-8" },
-      body: JSON.stringify({ 
+      body: JSON.stringify({
         message: text,
         productFilename: currentFilename,
         mode: "mentor",
         email: localStorage.getItem("allowedEmail") || "unknown"
       })
-    });
-    
+    }, 45000);
+
     const data = await response.json();
     document.getElementById(loadingId)?.remove();
 
@@ -156,15 +254,24 @@ async function sendToBihelsiModal() {
       }
     } else {
       historyEl.innerHTML += `<div class="b-msg bot">Ой, сталася халепа: ${data.error}</div>`;
+      if (!textarea.value.trim()) textarea.value = text;
     }
   } catch (err) {
     document.getElementById(loadingId)?.remove();
     console.error(err);
-    alert("Помилка зв'язку з бекендом.");
+    if (!textarea.value.trim()) textarea.value = text;
+    alert(err.name === "AbortError"
+      ? "Сервер довго не відповідає. Спробуй надіслати ще раз."
+      : "Помилка зв'язку з бекендом.");
+  } finally {
+    isMentorSending = false;
+    setBihelsiBusy(false);
   }
 }
 
 function toggleBihelsiVoice() {
+  if (isMentorSending) return;
+
   const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SpeechRecognition) {
     alert("Твій браузер не підтримує голосове введення.");
@@ -176,17 +283,23 @@ function toggleBihelsiVoice() {
   recognition.interimResults = false;
 
   const micBtn = document.getElementById("bihelsiMicBtn");
-  micBtn.textContent = "🔴 Слухаю...";
+  if (micBtn) micBtn.textContent = "🔴 Слухаю...";
 
   recognition.onresult = (event) => {
     const speechResult = event.results[0][0].transcript;
     document.getElementById("bihelsiUserInput").value = speechResult;
-    micBtn.textContent = "🎙️ Голос";
+    if (micBtn) micBtn.textContent = "🎙️ Голос";
     sendToBihelsiModal();
   };
 
   recognition.onerror = () => {
-    micBtn.textContent = "🎙️ Голос";
+    if (micBtn) micBtn.textContent = "🎙️ Голос";
+  };
+
+  recognition.onend = () => {
+    if (micBtn && micBtn.textContent === "🔴 Слухаю...") {
+      micBtn.textContent = "🎙️ Голос";
+    }
   };
 
   recognition.start();
@@ -199,7 +312,7 @@ function speakBihelsiReply(text) {
   const utterance = new SpeechSynthesisUtterance(cleanText);
   utterance.lang = 'uk-UA';
   utterance.rate = 1.0;
-  
+
   const voices = window.speechSynthesis.getVoices();
   const ukVoice = voices.find(v => v.lang.includes('uk') || v.lang.includes('UA'));
   if (ukVoice) utterance.voice = ukVoice;
@@ -243,7 +356,7 @@ async function loadVisitDataDirectly() {
 
     if (productVisitRaw) {
       const visitData = JSON.parse(productVisitRaw);
-      
+
       specialtySelect.innerHTML = '<option value="">Оберіть спеціальність лікаря...</option>';
       if (visitData.specialists) {
         visitData.specialists.forEach(spec => {
@@ -275,12 +388,23 @@ function startRoleplaySession() {
     return;
   }
 
+  // Скидаємо всі стани блокування для нової сесії
+  isRoleplaySending = false;
+  isAuditSending = false;
+  isClosingRoleplay = false;
+  isRoleplayEnded = false;
+  setRoleplayBusy(false);
+  setAuditBusy(false);
+
+  const inputArea = document.querySelector("#roleplayChatView .bihelsi-input-area");
+  if (inputArea) inputArea.style.display = "flex";
+
   document.getElementById("roleplaySetupView").style.display = "none";
   document.getElementById("roleplayChatView").style.display = "flex";
 
   const historyEl = document.getElementById("roleplayChatHistory");
   let welcomeText = `[Візит розпочато]. Ви зайшли в кабінет до лікаря (${specialty}). Початковий настрій: ${mood}. Тема: "${pathology}". Ваша перша репліка?`;
-  
+
   let initialCode = "friendly";
   if (mood === "Лояльний") initialCode = "interested";
   else if (mood === "Негативний" || mood === "Розлючений") initialCode = "angry";
@@ -290,16 +414,22 @@ function startRoleplaySession() {
 }
 
 async function sendRoleplayMessage() {
+  if (isRoleplaySending || isAuditSending || isRoleplayEnded) return;
+
   const textarea = document.getElementById("roleplayUserInput");
   const historyEl = document.getElementById("roleplayChatHistory");
   const text = textarea.value.trim();
   if (!text) return;
 
+  // Миттєво блокуємо повторні кліки / Enter / голосове "sent"
+  isRoleplaySending = true;
+  setRoleplayBusy(true);
+
   if (isRoleplayRecording && roleplayRecognition) {
-    roleplayRecognition.stop();
+    try { roleplayRecognition.stop(); } catch (e) {}
     isRoleplayRecording = false;
     shouldAutoRestartMic = true;
-    
+
     const micBtn = document.getElementById("roleplayMicBtn");
     if (micBtn) {
       micBtn.textContent = "⏳ Лікар думає...";
@@ -309,7 +439,7 @@ async function sendRoleplayMessage() {
     shouldAutoRestartMic = false;
   }
 
-  historyEl.innerHTML += `<div class="b-msg user">${text}</div>`;
+  historyEl.innerHTML += `<div class="b-msg user">${escapeHtml(text)}</div>`;
   textarea.value = "";
   historyEl.scrollTop = historyEl.scrollHeight;
 
@@ -324,10 +454,10 @@ async function sendRoleplayMessage() {
   const mood = document.getElementById("doctorMood").value;
 
   try {
-    const response = await fetch(GAS_BACKEND_URL, {
+    const response = await fetchWithTimeout(GAS_BACKEND_URL, {
       method: "POST",
       headers: { "Content-Type": "text/plain;charset=utf-8" },
-      body: JSON.stringify({ 
+      body: JSON.stringify({
         message: text,
         productFilename: currentFilename,
         mode: "doctor_roleplay",
@@ -336,8 +466,8 @@ async function sendRoleplayMessage() {
         mood: mood,
         email: localStorage.getItem("allowedEmail") || "unknown"
       })
-    });
-    
+    }, 45000);
+
     const data = await response.json();
     document.getElementById(loadingId)?.remove();
 
@@ -359,30 +489,46 @@ async function sendRoleplayMessage() {
       }
 
       appendDoctorMessage(replyText, currentMood, emotionCode, historyEl);
-      
-      speakRoleplayReply(replyText);
 
       if (emotionCode === "angry") {
+        isRoleplayEnded = true;
+        shouldAutoRestartMic = false;
+        speakRoleplayReply(replyText);
+
         historyEl.innerHTML += `
           <div style="background: #fee2e2; border: 2px solid #ef4444; color: #991b1b; padding: 12px 16px; border-radius: 8px; margin: 16px 0; text-align: center; font-weight: 600;">
             🚪❌ Візит завершено: Вас вигнали з кабінету!
           </div>
         `;
         historyEl.scrollTop = historyEl.scrollHeight;
-        document.querySelector("#roleplayChatView .bihelsi-input-area").style.display = "none";
+        const inputArea = document.querySelector("#roleplayChatView .bihelsi-input-area");
+        if (inputArea) inputArea.style.display = "none";
         setTimeout(() => { endRoleplaySession(); }, 1500);
         return;
       }
 
+      // Знімаємо прапорець перед озвучкою, щоб автоперезапуск мікрофона після TTS спрацював штатно
+      isRoleplaySending = false;
+      speakRoleplayReply(replyText);
+
     } else {
       historyEl.innerHTML += `<div class="b-msg bot">Помилка: ${data.error || "Невідома помилка"}</div>`;
+      if (!textarea.value.trim()) textarea.value = text;
       resetMicBtnState();
     }
   } catch (err) {
     document.getElementById(loadingId)?.remove();
     console.error(err);
-    alert("Помилка зв'язку з бекендом.");
+    if (!textarea.value.trim()) textarea.value = text;
+    alert(err.name === "AbortError"
+      ? "Сервер довго не відповідає. Спробуй надіслати репліку ще раз."
+      : "Помилка зв'язку з бекендом.");
     resetMicBtnState();
+  } finally {
+    isRoleplaySending = false;
+    if (!isRoleplayEnded) {
+      setRoleplayBusy(false);
+    }
   }
 }
 
@@ -408,7 +554,7 @@ function getEmotionImage(emotionCode) {
 
 function appendDoctorMessage(text, moodText, emotionCode, historyEl) {
   const fileName = getEmotionImage(emotionCode);
-  
+
   const msgHtml = `
     <div style="display: flex; align-items: flex-start; gap: 14px; margin-bottom: 16px; max-width: 95%;">
       <div style="text-align: center; flex-shrink: 0;">
@@ -420,16 +566,23 @@ function appendDoctorMessage(text, moodText, emotionCode, historyEl) {
       </div>
     </div>
   `;
-  
+
   historyEl.innerHTML += msgHtml;
   historyEl.scrollTop = historyEl.scrollHeight;
 }
 
 async function endRoleplaySession() {
+  if (isAuditSending || isRoleplaySending) return;
+
   const historyEl = document.getElementById("roleplayChatHistory");
   const messages = historyEl.querySelectorAll(".b-msg");
-  
+
   if (messages.length > 1) {
+    isAuditSending = true;
+    shouldAutoRestartMic = false;
+    stopRoleplayVoice();
+    setAuditBusy(true);
+
     let fullDialogue = "";
     messages.forEach(msg => {
       fullDialogue += msg.textContent + "\n";
@@ -445,10 +598,10 @@ async function endRoleplaySession() {
     const pathology = document.getElementById("doctorPathology")?.value || "Не вказано";
 
     try {
-      const response = await fetch(GAS_BACKEND_URL, {
+      const response = await fetchWithTimeout(GAS_BACKEND_URL, {
         method: "POST",
         headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify({ 
+        body: JSON.stringify({
           message: "Ось історія мого візиту з лікарем, зроби повний аудит за чек-листом успішної угоди:\n" + fullDialogue,
           productFilename: currentFilename,
           mode: "audit",
@@ -457,15 +610,16 @@ async function endRoleplaySession() {
           assignmentId: currentAssignmentId,
           email: localStorage.getItem("allowedEmail") || "unknown"
         })
-      });
-      
+      }, 60000);
+
       const data = await response.json();
       document.getElementById("auditLoading")?.remove();
 
       if (data.success && data.reply) {
+        isRoleplayEnded = true;
         historyEl.innerHTML += `<div class="b-msg bot" style="border-left: 4px solid #2563eb; background: #eff6ff;">📋 <b>Зворотний зв'язок бізнес-тренера:</b>\n\n${data.reply}</div>`;
         historyEl.scrollTop = historyEl.scrollHeight;
-        
+
         const inputArea = document.querySelector("#roleplayChatView .bihelsi-input-area");
         if (inputArea) {
           inputArea.style.display = "flex";
@@ -474,7 +628,13 @@ async function endRoleplaySession() {
         return;
       }
     } catch (err) {
+      document.getElementById("auditLoading")?.remove();
       console.error("Помилка отримання аудиту:", err);
+    } finally {
+      isAuditSending = false;
+      if (!isRoleplayEnded) {
+        setAuditBusy(false);
+      }
     }
   }
 
@@ -482,20 +642,26 @@ async function endRoleplaySession() {
 }
 
 async function closeRoleplayModalFinal() {
+  if (isClosingRoleplay) return;
+  isClosingRoleplay = true;
+
+  const closeBtns = document.querySelectorAll('#roleplayModal button[onclick*="closeRoleplayModalFinal"]');
+  closeBtns.forEach(btn => setButtonLocked(btn, true, "⏳ Завершую..."));
+
   const urlParams = new URLSearchParams(window.location.search);
   const currentFilename = urlParams.get('id') || "argisDuo.html";
-  
+
   try {
-    await fetch(GAS_BACKEND_URL, {
+    await fetchWithTimeout(GAS_BACKEND_URL, {
       method: "POST",
       headers: { "Content-Type": "text/plain;charset=utf-8" },
-      body: JSON.stringify({ 
+      body: JSON.stringify({
         message: "reset",
         productFilename: currentFilename,
         mode: "doctor_roleplay",
         email: localStorage.getItem("allowedEmail") || "unknown"
       })
-    });
+    }, 10000);
   } catch (err) {
     console.error("Помилка авто-скидання сесії:", err);
   }
@@ -505,7 +671,7 @@ async function closeRoleplayModalFinal() {
   document.getElementById("roleplayChatView").style.display = "none";
   document.getElementById("roleplaySetupView").style.display = "flex";
   document.getElementById("roleplayModal").classList.remove("active");
-  location.reload(); 
+  location.reload();
 }
 
 let isRoleplayAudioEnabled = false;
@@ -523,13 +689,17 @@ function toggleRoleplayAudio() {
 
 // --- ГОЛОСОВЕ КЕРУВАННЯ ТА ЗАХИСТ ВІД ЕХА ---
 function toggleRoleplayVoice() {
+  if (isRoleplaySending || isAuditSending || isRoleplayEnded) return;
+
   const micBtn = document.getElementById("roleplayMicBtn");
-  
+
   if (isRoleplayRecording) {
     stopRoleplayVoice();
     shouldAutoRestartMic = false;
-    micBtn.textContent = "🎙️ Голос";
-    micBtn.style.backgroundColor = "";
+    if (micBtn) {
+      micBtn.textContent = "🎙️ Голос";
+      micBtn.style.backgroundColor = "";
+    }
   } else {
     shouldAutoRestartMic = true;
     startRoleplayVoice();
@@ -537,7 +707,7 @@ function toggleRoleplayVoice() {
 }
 
 function startRoleplayVoice() {
-  if (isBotSpeaking) return;
+  if (isBotSpeaking || isRoleplaySending || isAuditSending || isRoleplayEnded) return;
 
   requestWakeLock();
 
@@ -563,6 +733,8 @@ function startRoleplayVoice() {
   let finalTranscript = input.value ? input.value + " " : "";
 
   roleplayRecognition.onresult = (event) => {
+    if (isRoleplaySending || isAuditSending || isRoleplayEnded) return;
+
     let interimTranscript = '';
 
     for (let i = event.resultIndex; i < event.results.length; ++i) {
@@ -573,7 +745,7 @@ function startRoleplayVoice() {
 
       if (event.results[i].isFinal) {
         if (['clear', 'клір', 'кліар', 'кліа'].includes(lastWord)) {
-          finalTranscript = ""; 
+          finalTranscript = "";
           input.value = "";
           return;
         }
@@ -582,7 +754,7 @@ function startRoleplayVoice() {
           let cleanText = chunk.replace(/(sent|send|сент|сенд)$/gi, '').trim();
           if (cleanText) finalTranscript += cleanText + ' ';
           input.value = finalTranscript.trim();
-          
+
           if (input.value) {
             sendRoleplayMessage();
           }
@@ -607,11 +779,11 @@ function startRoleplayVoice() {
 
   roleplayRecognition.onend = () => {
     isRoleplayRecording = false;
-    
-    if (shouldAutoRestartMic && !isBotSpeaking) {
-      try { 
-        roleplayRecognition.start(); 
-      } catch(e) {}
+
+    if (shouldAutoRestartMic && !isBotSpeaking && !isRoleplaySending && !isAuditSending && !isRoleplayEnded) {
+      try {
+        roleplayRecognition.start();
+      } catch (e) {}
     } else if (!shouldAutoRestartMic) {
       if (micBtn) {
         micBtn.textContent = "🎙️ Голос";
@@ -628,14 +800,14 @@ function startRoleplayVoice() {
 
   try {
     roleplayRecognition.start();
-  } catch(e) {
+  } catch (e) {
     console.error("Помилка старту розпізнавання:", e);
   }
 }
 
 function stopRoleplayVoice() {
   if (roleplayRecognition) {
-    try { roleplayRecognition.stop(); } catch(e){}
+    try { roleplayRecognition.stop(); } catch (e) {}
   }
   isRoleplayRecording = false;
   releaseWakeLock();
@@ -655,7 +827,7 @@ function speakRoleplayReply(text) {
   const utterance = new SpeechSynthesisUtterance(cleanText);
   utterance.lang = 'uk-UA';
   utterance.rate = 1.0;
-  
+
   const voices = window.speechSynthesis.getVoices();
   const ukVoice = voices.find(v => v.lang.includes('uk') || v.lang.includes('UA'));
   if (ukVoice) utterance.voice = ukVoice;
@@ -674,9 +846,9 @@ function speakRoleplayReply(text) {
 }
 
 function checkAndResumeMicAfterBot() {
-  if (shouldAutoRestartMic) {
+  if (shouldAutoRestartMic && !isRoleplayEnded && !isAuditSending) {
     setTimeout(() => {
-      if (!isBotSpeaking && !isRoleplayRecording) {
+      if (!isBotSpeaking && !isRoleplayRecording && !isRoleplaySending && !isAuditSending && !isRoleplayEnded) {
         startRoleplayVoice();
       }
     }, 600);
@@ -708,10 +880,14 @@ document.addEventListener('keydown', function(event) {
   if (event.key === "Enter" && !event.shiftKey) {
     if (document.activeElement.id === "roleplayUserInput") {
       event.preventDefault();
-      sendRoleplayMessage();
+      if (!isRoleplaySending && !isAuditSending && !isRoleplayEnded) {
+        sendRoleplayMessage();
+      }
     } else if (document.activeElement.id === "bihelsiUserInput") {
       event.preventDefault();
-      sendToBihelsiModal();
+      if (!isMentorSending) {
+        sendToBihelsiModal();
+      }
     }
   }
 });
