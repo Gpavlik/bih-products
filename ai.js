@@ -13,7 +13,15 @@ let isAuditSending = false;
 let isClosingRoleplay = false;
 let isRoleplayEnded = false;
 
-// --- ДОПОМІЖНІ ФУНКЦІЇ БЕЗПЕКИ ТА БЛОКУВАННЯ КНОПОК ---
+// --- ДОПОМІЖНІ ФУНКЦІЇ АВТОРИЗАЦІЇ, БЕЗПЕКИ ТА БЛОКУВАННЯ КНОПОК ---
+function getAuthorizedEmail() {
+  const email = (localStorage.getItem("allowedEmail") || "").trim().toLowerCase();
+  if (!email || email === "unknown" || email === "guest" || !email.includes("@")) {
+    return null;
+  }
+  return email;
+}
+
 async function fetchWithTimeout(url, options, timeoutMs = 45000) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -210,6 +218,12 @@ function toggleBihelsiAudio() {
 async function sendToBihelsiModal() {
   if (isMentorSending) return;
 
+  const userEmail = getAuthorizedEmail();
+  if (!userEmail) {
+    alert("Сесія авторизації відсутня. Увійдіть у систему заново.");
+    return;
+  }
+
   const textarea = document.getElementById("bihelsiUserInput");
   const historyEl = document.getElementById("bihelsiChatHistory");
   const text = textarea.value.trim();
@@ -238,7 +252,7 @@ async function sendToBihelsiModal() {
         message: text,
         productFilename: currentFilename,
         mode: "mentor",
-        email: localStorage.getItem("allowedEmail") || "unknown"
+        email: userEmail
       })
     }, 45000);
 
@@ -271,6 +285,11 @@ async function sendToBihelsiModal() {
 
 function toggleBihelsiVoice() {
   if (isMentorSending) return;
+
+  if (!getAuthorizedEmail()) {
+    alert("Сесія авторизації відсутня. Увійдіть у систему заново.");
+    return;
+  }
 
   const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SpeechRecognition) {
@@ -325,6 +344,11 @@ const TABLE_CSV_URL = "https://docs.google.com/spreadsheets/d/1iByJ39N4FSG8E9a-3
 
 function toggleRoleplayModal() {
   const modal = document.getElementById("roleplayModal");
+  if (!modal.classList.contains("active") && !getAuthorizedEmail()) {
+    alert("Щоб користуватися тренажером, спочатку увійдіть у систему.");
+    return;
+  }
+
   modal.classList.toggle("active");
 
   if (modal.classList.contains("active")) {
@@ -379,6 +403,11 @@ async function loadVisitDataDirectly() {
 }
 
 function startRoleplaySession() {
+  if (!getAuthorizedEmail()) {
+    alert("Щоб почати візит, спочатку увійдіть у систему під своїм email.");
+    return;
+  }
+
   const specialty = document.getElementById("doctorSpecialty").value;
   const pathology = document.getElementById("doctorPathology").value;
   const mood = document.getElementById("doctorMood").value;
@@ -415,6 +444,12 @@ function startRoleplaySession() {
 
 async function sendRoleplayMessage() {
   if (isRoleplaySending || isAuditSending || isRoleplayEnded) return;
+
+  const userEmail = getAuthorizedEmail();
+  if (!userEmail) {
+    alert("Сесія авторизації відсутня. Увійдіть у систему заново.");
+    return;
+  }
 
   const textarea = document.getElementById("roleplayUserInput");
   const historyEl = document.getElementById("roleplayChatHistory");
@@ -464,7 +499,7 @@ async function sendRoleplayMessage() {
         specialty: specialty,
         pathology: pathology,
         mood: mood,
-        email: localStorage.getItem("allowedEmail") || "unknown"
+        email: userEmail
       })
     }, 45000);
 
@@ -578,6 +613,12 @@ async function endRoleplaySession() {
   const messages = historyEl.querySelectorAll(".b-msg");
 
   if (messages.length > 1) {
+    const userEmail = getAuthorizedEmail();
+    if (!userEmail) {
+      alert("Сесія авторизації відсутня. Увійдіть у систему заново.");
+      return;
+    }
+
     isAuditSending = true;
     shouldAutoRestartMic = false;
     stopRoleplayVoice();
@@ -608,7 +649,7 @@ async function endRoleplaySession() {
           specialty: specialty,
           pathology: pathology,
           assignmentId: currentAssignmentId,
-          email: localStorage.getItem("allowedEmail") || "unknown"
+          email: userEmail
         })
       }, 60000);
 
@@ -650,20 +691,23 @@ async function closeRoleplayModalFinal() {
 
   const urlParams = new URLSearchParams(window.location.search);
   const currentFilename = urlParams.get('id') || "argisDuo.html";
+  const userEmail = getAuthorizedEmail();
 
-  try {
-    await fetchWithTimeout(GAS_BACKEND_URL, {
-      method: "POST",
-      headers: { "Content-Type": "text/plain;charset=utf-8" },
-      body: JSON.stringify({
-        message: "reset",
-        productFilename: currentFilename,
-        mode: "doctor_roleplay",
-        email: localStorage.getItem("allowedEmail") || "unknown"
-      })
-    }, 10000);
-  } catch (err) {
-    console.error("Помилка авто-скидання сесії:", err);
+  if (userEmail) {
+    try {
+      await fetchWithTimeout(GAS_BACKEND_URL, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({
+          message: "reset",
+          productFilename: currentFilename,
+          mode: "doctor_roleplay",
+          email: userEmail
+        })
+      }, 10000);
+    } catch (err) {
+      console.error("Помилка авто-скидання сесії:", err);
+    }
   }
 
   stopRoleplayVoice();
@@ -690,6 +734,11 @@ function toggleRoleplayAudio() {
 // --- ГОЛОСОВЕ КЕРУВАННЯ ТА ЗАХИСТ ВІД ЕХА ---
 function toggleRoleplayVoice() {
   if (isRoleplaySending || isAuditSending || isRoleplayEnded) return;
+
+  if (!getAuthorizedEmail()) {
+    alert("Сесія авторизації відсутня. Увійдіть у систему заново.");
+    return;
+  }
 
   const micBtn = document.getElementById("roleplayMicBtn");
 
